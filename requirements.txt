@@ -1,0 +1,22 @@
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.30,<1.0
+slowapi>=0.1.9,<0.2
+pydantic>=2.7,<3.0
+pydantic-settings>=2.3,<3.0
+
+langchain>=0.3,<0.4
+langchain-community>=0.3,<0.4
+langchain-text-splitters>=0.3,<0.4
+langchain-chroma>=0.1.4,<0.3
+langchain-huggingface>=0.1,<0.4
+chromadb>=0.5,<1.0
+sentence-transformers>=3.0,<6.0
+pypdf>=4.2,<7.0
+
+# Add your LLM provider's LangChain package here once chosen, e.g.:
+# langchain-anthropic
+# langchain-openai
+
+# Dev / test
+pytest>=8.0,<9.0
+httpx>=0.27,<1.0

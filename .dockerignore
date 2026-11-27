@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.git/
+.gitignore
+.pytest_cache/
+tests/
+chroma_db/
+README.md
+Dockerfile
+.dockerignore

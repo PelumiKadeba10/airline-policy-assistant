@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Airline Policy Assistant</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; }
+    form { display: flex; gap: .5rem; }
+    input { flex: 1; padding: .6rem; font-size: 1rem; }
+    button { padding: .6rem 1rem; font-size: 1rem; }
+    #answer { margin-top: 1.5rem; white-space: pre-wrap; }
+    #sources li { margin-bottom: .5rem; font-size: .9rem; color: #444; }
+    .error { color: #b00020; }
+  </style>
+</head>
+<body>
+  <h1>Airline Policy Assistant</h1>
+  <p>Ask a question about the airline's policies.</p>
+
+  <form id="form">
+    <input id="question" type="text" minlength="3" maxlength="500" required
+           placeholder="e.g. How much checked baggage am I allowed?" autocomplete="off">
+    <button id="submit" type="submit">Ask</button>
+  </form>
+
+  <div id="answer"></div>
+  <h3 id="sources-title" hidden>Sources</h3>
+  <ul id="sources"></ul>
+
+  <script>
+    const form = document.getElementById("form");
+    const input = document.getElementById("question");
+    const button = document.getElementById("submit");
+    const answerEl = document.getElementById("answer");
+    const sourcesEl = document.getElementById("sources");
+    const sourcesTitle = document.getElementById("sources-title");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      answerEl.className = "";
+      answerEl.textContent = "Thinking...";
+      sourcesEl.replaceChildren();
+      sourcesTitle.hidden = true;
+      button.disabled = true;
+
+      try {
+        const res = await fetch("/ask", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: input.value }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Request failed.");
+
+        // textContent (never innerHTML) so model output can't inject markup.
+        answerEl.textContent = data.answer;
+        for (const s of data.sources) {
+          const li = document.createElement("li");
+          li.textContent = `Page ${s.page}: ${s.snippet}`;
+          sourcesEl.appendChild(li);
+        }
+        sourcesTitle.hidden = data.sources.length === 0;
+      } catch (err) {
+        answerEl.className = "error";
+        answerEl.textContent = err.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
