@@ -55,6 +55,15 @@ async def validation_handler(request: Request, exc: RequestValidationError) -> J
     )
 
 
+@app.exception_handler(rag.LLMQuotaExceeded)
+async def llm_quota_handler(request: Request, exc: rag.LLMQuotaExceeded) -> JSONResponse:
+    return JSONResponse(
+        status_code=503,
+        content={"detail": "The assistant has reached its usage limit for now. Please try again later."},
+        headers={"Retry-After": "3600"},
+    )
+
+
 @app.exception_handler(Exception)
 async def unhandled_handler(request: Request, exc: Exception) -> JSONResponse:
     logger.exception("Unhandled error on %s", request.url.path)

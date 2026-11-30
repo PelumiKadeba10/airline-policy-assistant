@@ -69,3 +69,25 @@ def test_prompt_injection_is_fenced(monkeypatch):
 
 def test_to_text_handles_list_content():
     assert rag._to_text([{"type": "text", "text": "Hello "}, "world"]) == "Hello world"
+
+
+def test_quota_error_becomes_llm_quota_exceeded(monkeypatch):
+    from google.api_core.exceptions import ResourceExhausted
+
+    def invoke(msgs):
+        raise ResourceExhausted("429 You exceeded your current quota")
+
+    monkeypatch.setattr(rag, "retrieve", lambda q: [_doc("Two bags.", 2)])
+    monkeypatch.setattr(rag, "_build_llm", lambda: SimpleNamespace(invoke=invoke))
+    with pytest.raises(rag.LLMQuotaExceeded):
+        rag.generate_answer("baggage?")
+
+
+def test_other_llm_errors_are_not_masked(monkeypatch):
+    def invoke(msgs):
+        raise ValueError("bad request")
+
+    monkeypatch.setattr(rag, "retrieve", lambda q: [_doc("Two bags.", 2)])
+    monkeypatch.setattr(rag, "_build_llm", lambda: SimpleNamespace(invoke=invoke))
+    with pytest.raises(ValueError):
+        rag.generate_answer("baggage?")

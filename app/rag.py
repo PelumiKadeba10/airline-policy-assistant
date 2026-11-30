@@ -212,6 +212,28 @@ def _to_text(content) -> str:
     return "".join(texts).strip()
 
 
+class LLMQuotaExceeded(Exception):
+    """The LLM provider's quota or rate limit has been used up (HTTP 429 upstream)."""
+
+
+def _is_quota_error(exc: BaseException) -> bool:
+    """True if `exc` (or anything it was raised from) looks like a provider quota/429 error."""
+    try:
+        from google.api_core.exceptions import ResourceExhausted, TooManyRequests
+
+        quota_types: tuple[type, ...] = (ResourceExhausted, TooManyRequests)
+    except ImportError:
+        quota_types = ()
+
+    seen = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        if isinstance(exc, quota_types) or "RESOURCE_EXHAUSTED" in str(exc) or "429" in str(exc)[:200]:
+            return True
+        exc = exc.__cause__ or exc.__context__
+    return False
+
+
 def _make_snippet(text: str) -> str:
     """Collapse whitespace and trim to SNIPPET_MAX_CHARS for display."""
     flat = " ".join(text.split())
@@ -240,7 +262,14 @@ def generate_answer(question: str) -> AskResponse:
     safe_question = question.replace("</question>", "")
     user_message = f"<context>\n{context}\n</context>\n\n<question>\n{safe_question}\n</question>"
 
-    response = _build_llm().invoke([("system", SYSTEM_PROMPT), ("human", user_message)])
+    try:
+        response = _build_llm().invoke([("system", SYSTEM_PROMPT), ("human", user_message)])
+    except Exception as exc:
+        if _is_quota_error(exc):
+            # Log the details server-side; the client only gets a friendly message (see main.py).
+            logger.warning("LLM quota/rate limit reached: %s", type(exc).__name__)
+            raise LLMQuotaExceeded from exc
+        raise
     answer = _to_text(response.content) or NOT_COVERED_MESSAGE
 
     # If the model declined, don't attach citations to an answer that doesn't use them.

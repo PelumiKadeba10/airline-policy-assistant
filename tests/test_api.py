@@ -57,3 +57,15 @@ def test_ask_internal_error_is_generic(monkeypatch):
     assert r.status_code == 500
     assert r.json() == {"detail": "Something went wrong. Please try again."}
     assert "secret" not in r.text
+
+
+def test_ask_quota_exhausted_returns_friendly_503(monkeypatch):
+    from app import rag
+
+    def exhausted(question):
+        raise rag.LLMQuotaExceeded
+
+    monkeypatch.setattr("app.main.rag.generate_answer", exhausted)
+    r = TestClient(app, raise_server_exceptions=False).post("/ask", json={"question": "valid question"})
+    assert r.status_code == 503
+    assert r.json() == {"detail": "The assistant has reached its usage limit for now. Please try again later."}
