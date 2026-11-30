@@ -27,3 +27,5 @@ data/*
 .vscode/
 .DS_Store
 Thumbs.db
+
+fly.toml
