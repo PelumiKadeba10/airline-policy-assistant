@@ -2,6 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.models import AskResponse, Source
 
 
 @pytest.fixture
@@ -33,9 +34,26 @@ def test_ask_rejects_invalid_input(client, body):
     assert r.json() == {"detail": "Invalid request. 'question' must be 3-500 characters."}
 
 
-def test_ask_accepts_valid_input(client):
+def test_ask_accepts_valid_input(client, monkeypatch):
+    seen = {}
+
+    def fake_generate(question):
+        seen["question"] = question
+        return AskResponse(answer="2 bags.", sources=[Source(page=2, snippet="Two bags of 23kg")])
+
+    monkeypatch.setattr("app.main.rag.generate_answer", fake_generate)
     r = client.post("/ask", json={"question": "  What is the baggage allowance?  "})
     assert r.status_code == 200
-    body = r.json()
-    assert set(body) == {"answer", "sources"}
-    # TODO: once rag.generate_answer is implemented, mock it and assert on real content
+    assert r.json() == {"answer": "2 bags.", "sources": [{"page": 2, "snippet": "Two bags of 23kg"}]}
+    assert seen["question"] == "What is the baggage allowance?"  # whitespace stripped
+
+
+def test_ask_internal_error_is_generic(monkeypatch):
+    def boom(question):
+        raise RuntimeError("secret internal detail")
+
+    monkeypatch.setattr("app.main.rag.generate_answer", boom)
+    r = TestClient(app, raise_server_exceptions=False).post("/ask", json={"question": "valid question"})
+    assert r.status_code == 500
+    assert r.json() == {"detail": "Something went wrong. Please try again."}
+    assert "secret" not in r.text
